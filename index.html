@@ -1,0 +1,1316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SplitPayNG — Secure Subscription Sharing for Nigeria</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+  <style>
+    :root {
+      --bg:       #05080F;
+      --bg2:      #080C14;
+      --card:     rgba(255,255,255,0.03);
+      --border:   rgba(255,255,255,0.07);
+      --gold:     #D4AF37;
+      --gold2:    #F5D060;
+      --text:     #ffffff;
+      --muted:    rgba(255,255,255,0.45);
+      --green:    #4ade80;
+      --blue:     #60a5fa;
+    }
+
+    *, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow-x: hidden;
+    }
+
+    h1, h2, h3, h4 { font-family: 'Plus Jakarta Sans', sans-serif; }
+
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--gold); border-radius: 2px; }
+
+    a { text-decoration: none; color: inherit; }
+
+    /* ── Cursor ── */
+    #cursor {
+      width: 8px; height: 8px;
+      background: var(--gold);
+      border-radius: 50%;
+      position: fixed; top:0; left:0;
+      pointer-events: none; z-index: 9999;
+      transform: translate(-50%,-50%);
+      transition: transform 0.1s;
+    }
+    #cursor-follow {
+      width: 28px; height: 28px;
+      border: 1px solid rgba(212,175,55,0.4);
+      border-radius: 50%;
+      position: fixed; top:0; left:0;
+      pointer-events: none; z-index: 9998;
+      transform: translate(-50%,-50%);
+    }
+
+    /* ── Loader ── */
+    #loader {
+      position: fixed; inset:0; z-index:9000;
+      background: var(--bg);
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 1.5rem;
+    }
+    .loader-logo { font-family:'Plus Jakarta Sans',sans-serif; font-size:2rem; font-weight:800; color:#fff; opacity:0; transform:translateY(20px); }
+    .loader-logo span { color: var(--gold); }
+    .loader-bar { width:160px; height:2px; background:rgba(255,255,255,0.07); border-radius:1px; overflow:hidden; }
+    .loader-fill { height:100%; width:0%; background:linear-gradient(90deg, transparent, var(--gold), transparent); }
+
+    /* ── Nav ── */
+    nav {
+      position: fixed; top:0; left:0; right:0; z-index:100;
+      padding: 1.2rem 2rem;
+      background: rgba(5,8,15,0.8);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid transparent;
+      display: flex; align-items: center; justify-content: space-between;
+      transition: border-color 0.3s;
+    }
+    nav.scrolled { border-color: var(--border); }
+    .nav-logo { font-family:'Plus Jakarta Sans',sans-serif; font-size:1.2rem; font-weight:800; position:relative; z-index:101; }
+    .nav-logo span { color: var(--gold); }
+    .nav-links { display:flex; gap:2rem; }
+    .nav-links a { font-size:0.85rem; font-weight:500; color:var(--muted); transition:color 0.3s; }
+    .nav-links a:hover { color:#fff; }
+    .nav-cta {
+      font-size:0.85rem; font-weight:700;
+      padding:0.5rem 1.2rem; border-radius:50px;
+      background: var(--gold); color: var(--bg);
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .nav-cta:hover { transform:scale(1.05); box-shadow:0 0 24px rgba(212,175,55,0.4); }
+
+    /* Mobile Menu Toggle */
+    .menu-toggle {
+      display: none; cursor: pointer; position: relative; z-index: 101;
+    }
+    
+    /* Mobile Menu Overlay */
+    .mobile-menu {
+      position: fixed; inset: 0; background: rgba(5,8,15,0.95);
+      backdrop-filter: blur(20px); z-index: 99;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      opacity: 0; pointer-events: none; transition: opacity 0.3s ease;
+    }
+    .mobile-menu.active { opacity: 1; pointer-events: auto; }
+    .mobile-nav-links { display: flex; flex-direction: column; gap: 2rem; text-align: center; }
+    .mobile-nav-links a.mob-link { font-size: 1.25rem; font-weight: 600; color: var(--text); opacity: 0; transform: translateY(20px); }
+    .mobile-nav-links .nav-cta { font-size: 1rem; padding: 0.75rem 2rem; margin-top: 1rem; opacity: 0; transform: translateY(20px); }
+
+    /* ── Grid BG ── */
+    .grid-bg {
+      position: absolute; inset:0; pointer-events:none;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+      background-size: 80px 80px;
+    }
+
+    /* ── Hero ── */
+    #hero {
+      min-height: 100vh;
+      display: flex; align-items: center;
+      padding: 100px 2rem 4rem;
+      position: relative; overflow: hidden;
+    }
+    .hero-glow {
+      position:absolute; top:20%; left:-5%;
+      width:600px; height:600px; border-radius:50%;
+      background: radial-gradient(circle, rgba(212,175,55,0.07) 0%, transparent 65%);
+      pointer-events: none;
+    }
+    .hero-inner {
+      max-width: 1200px; margin:0 auto; width:100%;
+      display: grid; grid-template-columns: 1fr 1fr;
+      gap: 4rem; align-items: center;
+    }
+    .hero-badge {
+      display: inline-flex; align-items: center; gap: 0.5rem;
+      padding: 0.4rem 1rem; border-radius: 50px;
+      background: rgba(212,175,55,0.06);
+      border: 1px solid rgba(212,175,55,0.3);
+      color: var(--gold); font-size: 0.8rem; font-weight:600;
+      margin-bottom: 1.5rem; opacity:0; transform:translateY(20px);
+    }
+    .hero-title {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: clamp(2.8rem, 5.5vw, 5rem);
+      font-weight: 800; line-height: 1.05;
+      letter-spacing: -0.02em; margin-bottom: 1.5rem;
+    }
+    .line-wrap { overflow:hidden; padding-bottom: 0.1em; } 
+    .line-inner { display:block; transform:translateY(110%); }
+    .gold-text {
+      background: linear-gradient(135deg, var(--gold) 0%, var(--gold2) 50%, var(--gold) 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .hero-sub {
+      font-size: 1.05rem; line-height: 1.75; color: var(--muted);
+      max-width: 480px; margin-bottom: 2.5rem;
+      opacity:0; transform:translateY(30px);
+    }
+    .hero-actions { display:flex; gap:1rem; flex-wrap:wrap; opacity:0; }
+    .btn-gold {
+      display: inline-flex; align-items: center; gap: 0.5rem;
+      padding: 0.875rem 2rem; border-radius: 50px;
+      background: linear-gradient(135deg, var(--gold), var(--gold2));
+      color: var(--bg); font-weight: 700; font-size: 0.95rem;
+      transition: transform 0.2s, box-shadow 0.2s;
+      box-shadow: 0 0 24px rgba(212,175,55,0.25);
+    }
+    .btn-gold:hover { transform:translateY(-2px) scale(1.02); box-shadow:0 0 40px rgba(212,175,55,0.45); }
+    .btn-outline {
+      display: inline-flex; align-items: center; gap: 0.5rem;
+      padding: 0.875rem 2rem; border-radius: 50px;
+      border: 1px solid rgba(255,255,255,0.15);
+      color:#fff; font-weight:600; font-size:0.95rem;
+      transition: border-color 0.3s, background 0.3s;
+    }
+    .btn-outline:hover { border-color: rgba(212,175,55,0.5); background:rgba(212,175,55,0.05); }
+    .hero-stats {
+      display: flex; gap: 2rem; margin-top: 2.5rem;
+      opacity:0; transform:translateY(20px);
+    }
+    .stat-num { font-family:'Plus Jakarta Sans',sans-serif; font-size:1.8rem; font-weight:800; color:var(--gold); }
+    .stat-suf { font-size:1.2rem; font-weight:800; color:var(--gold); }
+    .stat p { font-size:0.75rem; color:var(--muted); margin-top:0.15rem; }
+    .stat-div { width:1px; background:var(--border); align-self:stretch; }
+
+    /* Hero Card */
+    .hero-right { opacity:0; transform:translateX(80px); }
+    .mockup-card {
+      background: rgba(13,21,37,0.9);
+      backdrop-filter: blur(24px);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 1.5rem; padding: 1.5rem;
+      box-shadow: 0 40px 80px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.06);
+    }
+    .card-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem; }
+    .card-header h4 { font-weight:700; font-size:0.95rem; }
+    .live-badge {
+      font-size:0.7rem; font-weight:700; padding:0.25rem 0.75rem; border-radius:50px;
+      background:rgba(74,222,128,0.1); color:var(--green); border:1px solid rgba(74,222,128,0.2);
+    }
+    .pool-row {
+      display:flex; align-items:center; gap:0.75rem;
+      padding:0.875rem; border-radius:0.875rem; margin-bottom:0.5rem;
+      background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.05);
+    }
+    .pool-icon {
+      width:38px; height:38px; border-radius:10px;
+      display:flex; align-items:center; justify-content:center; flex-shrink:0;
+    }
+    .pool-icon img { width:18px; height:18px; }
+    .pool-info { flex:1; min-width:0; }
+    .pool-info p { font-size:0.82rem; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .pool-info span { font-size:0.7rem; color:var(--muted); }
+    .pool-seats { font-size:0.72rem; font-weight:700; text-align:right; }
+    .pool-seats strong { display:flex; align-items:center; gap:3px; }
+    .pool-seats em { font-style:normal; font-size:0.65rem; color:var(--green); margin-top:2px; display:block; }
+    .escrow-badge {
+      position:absolute; bottom:-16px; right:-16px;
+      display:flex; align-items:center; gap:0.75rem;
+      padding:0.875rem 1.25rem; border-radius:1rem;
+      background:linear-gradient(135deg, var(--gold), var(--gold2));
+      box-shadow:0 16px 48px rgba(212,175,55,0.45);
+    }
+    .escrow-badge-icon {
+      width:32px; height:32px; border-radius:50%;
+      background:rgba(5,8,15,0.2);
+      display:flex; align-items:center; justify-content:center;
+    }
+    .escrow-badge p { font-size:0.65rem; font-weight:600; color:rgba(5,8,15,0.6); }
+    .escrow-badge strong { font-size:0.82rem; font-weight:800; color:var(--bg); display:block; }
+
+    /* ── Marquee ── */
+    .marquee-wrap {
+      overflow:hidden; padding: 1rem 0;
+      border-top:1px solid var(--border); border-bottom:1px solid var(--border);
+      background:rgba(212,175,55,0.015);
+    }
+    .marquee-track { display:flex; gap:2.5rem; white-space:nowrap; will-change:transform; }
+    .marquee-item { display:flex; align-items:center; gap:0.625rem; font-size:0.82rem; font-weight:600; color:var(--muted); }
+    .marquee-item i { color:var(--gold); width:13px; height:13px; flex-shrink:0; }
+    .m-dot { color:var(--gold); opacity:0.4; margin-left:0.5rem; font-size:0.6rem; }
+
+    /* ── Section commons ── */
+    section { padding: 7rem 2rem; }
+    .container { max-width:1200px; margin:0 auto; }
+    .section-label {
+      font-size:0.72rem; font-weight:700; letter-spacing:0.18em;
+      text-transform:uppercase; color:var(--gold); margin-bottom:0.875rem;
+    }
+    .section-title {
+      font-family:'Plus Jakarta Sans',sans-serif;
+      font-size: clamp(2rem, 4vw, 3.2rem);
+      font-weight:800; line-height:1.1; margin-bottom:1rem;
+    }
+    .section-sub { color:var(--muted); font-size:1rem; line-height:1.75; max-width:560px; }
+
+    /* ── Problem ── */
+    #problem { background: var(--bg2); border-top:1px solid var(--border); border-bottom:1px solid var(--border); }
+    .problem-grid { display:grid; grid-template-columns:1fr 1fr; gap:4rem; align-items:center; }
+    .problem-cards { display:flex; flex-direction:column; gap:1rem; }
+    .problem-card {
+      padding:1.25rem 1.5rem; border-radius:1rem;
+      background:var(--card); border:1px solid var(--border);
+      display:flex; align-items:flex-start; gap:1rem;
+      transform:translateX(60px); opacity:0;
+    }
+    .problem-icon-wrap {
+      width:40px; height:40px; border-radius:10px; flex-shrink:0;
+      display:flex; align-items:center; justify-content:center;
+    }
+    .problem-card h4 { font-size:0.95rem; font-weight:700; margin-bottom:0.25rem; }
+    .problem-card p { font-size:0.85rem; color:var(--muted); line-height:1.6; }
+
+    /* ── Features ── */
+    #features { }
+    .features-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:1.5rem; margin-top:3.5rem; }
+    .feature-card {
+      padding:2rem; border-radius:1.25rem;
+      background:var(--card); border:1px solid var(--border);
+      transition:transform 0.3s, border-color 0.3s;
+      opacity:0; transform:translateY(60px);
+    }
+    .feature-card:hover { transform:translateY(-6px); border-color:rgba(212,175,55,0.25); }
+    .feature-icon {
+      width:50px; height:50px; border-radius:14px;
+      display:flex; align-items:center; justify-content:center;
+      margin-bottom:1.25rem;
+    }
+    .feature-card h3 { font-size:1.05rem; font-weight:700; margin-bottom:0.5rem; }
+    .feature-card p { font-size:0.85rem; color:var(--muted); line-height:1.7; }
+
+    /* ── Security ── */
+    #security { background: var(--bg2); border-top:1px solid var(--border); border-bottom:1px solid var(--border); }
+    .security-grid { display:grid; grid-template-columns:1fr 1fr; gap:5rem; align-items:center; }
+    .security-list { display:flex; flex-direction:column; gap:1.5rem; margin-top:2rem; }
+    .sec-item { display:flex; gap:1.25rem; align-items:flex-start; opacity:0; transform:translateX(-50px); }
+    .sec-icon {
+      width:44px; height:44px; border-radius:12px; flex-shrink:0;
+      display:flex; align-items:center; justify-content:center;
+      background:rgba(212,175,55,0.08); border:1px solid rgba(212,175,55,0.18);
+    }
+    .sec-item h4 { font-size:0.95rem; font-weight:700; margin-bottom:0.25rem; }
+    .sec-item p { font-size:0.85rem; color:var(--muted); line-height:1.65; }
+    .sec-visual {
+      background: rgba(13,21,37,0.9); border:1px solid rgba(255,255,255,0.08);
+      border-radius:1.5rem; padding:2rem; opacity:0; transform:translateX(60px);
+    }
+    .code-block {
+      background:rgba(0,0,0,0.4); border-radius:0.875rem; padding:1.5rem;
+      font-family:'Courier New',monospace; font-size:0.78rem; line-height:1.9;
+    }
+    .c-comment { color:rgba(255,255,255,0.25); }
+    .c-keyword { color:#c678dd; }
+    .c-string { color:#e5c07b; }
+    .c-fn { color:#61afef; }
+    .c-val { color:#98c379; }
+    .c-muted { color:#abb2bf; }
+
+    /* ── Students ── */
+    #students { }
+    .students-header { text-align:center; margin-bottom:3.5rem; }
+    .students-header .section-sub { margin:0 auto; text-align:center; }
+    .students-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:1.25rem; }
+    .student-card {
+      padding:1.75rem; border-radius:1.25rem;
+      background:var(--card); border:1px solid var(--border);
+      text-align:center; transition:transform 0.3s, border-color 0.3s;
+      opacity:0; transform:translateY(50px);
+    }
+    .student-card:hover { transform:translateY(-5px); border-color:rgba(212,175,55,0.2); }
+    .student-icon-wrap {
+      width:56px; height:56px; border-radius:50%;
+      display:flex; align-items:center; justify-content:center;
+      margin:0 auto 1rem;
+    }
+    .student-card h4 { font-size:0.95rem; font-weight:700; margin-bottom:0.4rem; }
+    .student-card p { font-size:0.85rem; color:var(--muted); line-height:1.6; }
+
+    /* ── How it works ── */
+    #how { background:var(--bg2); border-top:1px solid var(--border); border-bottom:1px solid var(--border); }
+    .how-steps { display:grid; grid-template-columns:repeat(3,1fr); gap:2rem; margin-top:3.5rem; position:relative; }
+    .how-steps::before {
+      content:'';
+      position:absolute; top:2.5rem; left:calc(16.67% + 1.5rem); right:calc(16.67% + 1.5rem);
+      height:1px; background:linear-gradient(90deg, transparent, var(--gold), var(--gold), transparent);
+      opacity:0.3;
+    }
+    .step-card {
+      padding:2rem; border-radius:1.25rem;
+      background:var(--card); border:1px solid var(--border);
+      text-align:center; opacity:0; transform:translateY(50px);
+    }
+    .step-num {
+      font-family:'Plus Jakarta Sans',sans-serif; font-size:0.75rem; font-weight:800;
+      letter-spacing:0.15em; color:var(--gold); margin-bottom:1rem;
+    }
+    .step-icon-wrap {
+      width:52px; height:52px; border-radius:50%;
+      display:flex; align-items:center; justify-content:center;
+      margin:0 auto 1rem;
+    }
+    .step-card h3 { font-size:1.05rem; font-weight:700; margin-bottom:0.5rem; }
+    .step-card p { font-size:0.85rem; color:var(--muted); line-height:1.65; }
+
+    /* ── Stats ── */
+    #stats { padding: 4rem 2rem; }
+    .stats-grid {
+      max-width:1200px; margin:0 auto;
+      display:grid; grid-template-columns:repeat(4,1fr);
+      border:1px solid var(--border); border-radius:1.5rem;
+      overflow:hidden; background:rgba(255,255,255,0.015);
+      opacity:0; transform:translateY(60px);
+    }
+    .stat-box {
+      padding:2.5rem 2rem; text-align:center;
+      border-right:1px solid var(--border);
+    }
+    .stat-box:last-child { border-right:none; }
+    .stat-box .big { font-family:'Plus Jakarta Sans',sans-serif; font-size:2.5rem; font-weight:800; color:var(--gold); margin-bottom:0.4rem; }
+    .stat-box .label { font-size:0.85rem; font-weight:600; color:#fff; margin-bottom:0.2rem; }
+    .stat-box .sub { font-size:0.75rem; color:rgba(255,255,255,0.25); }
+
+    /* ── Join ── */
+    #join { }
+    .join-wrap {
+      max-width:900px; margin:0 auto; text-align:center;
+      padding:4rem; border-radius:2rem;
+      background:rgba(212,175,55,0.04); border:1px solid rgba(212,175,55,0.15);
+      position:relative; overflow:hidden;
+      opacity:0; transform:scale(0.95);
+    }
+    .join-glow {
+      position:absolute; top:-50%; left:50%; transform:translateX(-50%);
+      width:600px; height:400px; border-radius:50%;
+      background:radial-gradient(ellipse, rgba(212,175,55,0.07) 0%, transparent 65%);
+      pointer-events:none;
+    }
+    .join-wrap .section-label { justify-content:center; display:flex; align-items:center; gap:0.5rem; margin-bottom:1rem; }
+    .join-wrap .section-title { font-size:clamp(1.8rem,3.5vw,3rem); }
+    .join-wrap p { color:var(--muted); margin:1rem auto 2.5rem; max-width:480px; font-size:0.95rem; line-height:1.7; }
+    .join-benefits { display:flex; justify-content:center; gap:2.5rem; flex-wrap:wrap; margin-top:2rem; }
+    .join-benefit { display:flex; align-items:center; gap:0.5rem; font-size:0.85rem; color:var(--muted); }
+    .join-benefit i { color:var(--green); width:14px; height:14px; }
+
+    /* ── Feedback ── */
+    #feedback { background:var(--bg2); border-top:1px solid var(--border); border-bottom:1px solid var(--border); }
+    .feedback-inner { max-width:680px; margin:0 auto; }
+    .feedback-inner .section-title { text-align:center; }
+    .feedback-inner .section-label { text-align:center; }
+    .feedback-sub { text-align:center; color:var(--muted); margin-bottom:2.5rem; font-size:0.95rem; line-height:1.7; }
+    .feedback-form { display:flex; flex-direction:column; gap:1.25rem; opacity:0; transform:translateY(40px); }
+    .form-row { display:grid; grid-template-columns:1fr 1fr; gap:1.25rem; }
+    .form-group label { font-size:0.85rem; font-weight:600; color:rgba(255,255,255,0.6); display:block; margin-bottom:0.5rem; }
+    .form-group input,
+    .form-group select,
+    .form-group textarea {
+      width:100%; padding:0.875rem 1rem;
+      background:rgba(255,255,255,0.04); border:1px solid var(--border);
+      border-radius:0.75rem; color:#fff; font-family:'Inter',sans-serif; font-size:0.875rem;
+      transition:border-color 0.3s, background 0.3s; outline:none;
+    }
+    .form-group input::placeholder, .form-group textarea::placeholder { color:rgba(255,255,255,0.25); }
+    .form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+      border-color:rgba(212,175,55,0.5); background:rgba(212,175,55,0.04);
+    }
+    .form-group select option { background:#0D1525; color:#fff; }
+    .form-group textarea { resize:vertical; min-height:120px; }
+    .form-submit {
+      display:flex; align-items:center; justify-content:center; gap:0.5rem;
+      padding:1rem; border-radius:0.875rem; border:none; cursor:pointer;
+      background:linear-gradient(135deg, var(--gold), var(--gold2));
+      color:var(--bg); font-family:'Plus Jakarta Sans',sans-serif; font-size:0.95rem; font-weight:700;
+      transition:transform 0.2s, box-shadow 0.2s;
+      box-shadow:0 0 24px rgba(212,175,55,0.25);
+    }
+    .form-submit:hover { transform:translateY(-2px); box-shadow:0 0 40px rgba(212,175,55,0.45); }
+    .form-note { text-align:center; font-size:0.75rem; color:rgba(255,255,255,0.25); }
+    .success-msg {
+      display:none; text-align:center; padding:2rem;
+      border-radius:1rem; background:rgba(74,222,128,0.08); border:1px solid rgba(74,222,128,0.2);
+    }
+    .success-msg i { color:var(--green); width:40px; height:40px; margin:0 auto 1rem; display:block; }
+    .success-msg h4 { font-size:1.1rem; font-weight:700; margin-bottom:0.5rem; }
+    .success-msg p { font-size:0.85rem; color:var(--muted); }
+
+    /* ── Footer CTA ── */
+    #cta {
+      padding:8rem 2rem; text-align:center; position:relative; overflow:hidden;
+      border-top:1px solid var(--border);
+    }
+    .cta-glow {
+      position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+      width:700px; height:500px; border-radius:50%;
+      background:radial-gradient(ellipse, rgba(212,175,55,0.06) 0%, transparent 65%);
+      pointer-events:none;
+    }
+    .dot-grid {
+      position:absolute; inset:0; pointer-events:none; opacity:0.015;
+      background-image:radial-gradient(circle, white 1px, transparent 1px);
+      background-size:44px 44px;
+    }
+    #cta .section-title { font-size:clamp(2.5rem,6vw,5.5rem); line-height:1.05; margin-bottom:1.5rem; opacity:0; transform:translateY(50px); }
+    #cta p { color:var(--muted); font-size:1.1rem; margin-bottom:3rem; opacity:0; transform:translateY(30px); }
+    #cta .cta-btns { display:flex; gap:1rem; justify-content:center; flex-wrap:wrap; opacity:0; }
+    .cta-tagline { display:flex; justify-content:center; gap:2rem; flex-wrap:wrap; margin-top:2.5rem; font-size:0.85rem; color:rgba(255,255,255,0.2); opacity:0; }
+    .cta-tagline span::before { content:'✓ '; }
+
+    /* ── Footer ── */
+    footer {
+      padding:2.5rem 2rem; text-align:center;
+      border-top:1px solid var(--border); background:#030509;
+      font-size:0.85rem; color:rgba(255,255,255,0.15);
+    }
+
+    /* ── Mobile ── */
+    @media(max-width:1024px) {
+      .features-grid { grid-template-columns:repeat(2,1fr); }
+      .students-grid { grid-template-columns:repeat(2,1fr); }
+      .stats-grid { grid-template-columns:repeat(2,1fr); }
+    }
+    @media(max-width:768px) {
+      .hero-inner { grid-template-columns:1fr; }
+      .hero-right { display:none; }
+      .problem-grid { grid-template-columns:1fr; }
+      .security-grid { grid-template-columns:1fr; }
+      .how-steps { grid-template-columns:1fr; }
+      .how-steps::before { display:none; }
+      .features-grid { grid-template-columns:1fr; }
+      .students-grid { grid-template-columns:1fr 1fr; }
+      .stats-grid { grid-template-columns:1fr 1fr; }
+      .form-row { grid-template-columns:1fr; }
+      /* Hide desktop nav links & button, show hamburger */
+      .nav-links { display:none; }
+      .nav-cta { display:none; }
+      .menu-toggle { display:block; }
+      #cursor, #cursor-follow { display:none; }
+    }
+  </style>
+</head>
+<body>
+
+<div id="cursor"></div>
+<div id="cursor-follow"></div>
+
+<div id="loader">
+  <div class="loader-logo">SplitPay<span>NG</span></div>
+  <div class="loader-bar"><div class="loader-fill" id="loaderFill"></div></div>
+</div>
+
+<nav id="navbar">
+  <div class="nav-logo">SplitPay<span>NG</span></div>
+  <div class="nav-links">
+    <a href="#features">Features</a>
+    <a href="#security">Security</a>
+    <a href="#students">For Students</a>
+    <a href="#join">Join Beta</a>
+    <a href="#feedback">Feedback</a>
+  </div>
+  <a href="#join" class="nav-cta">Join Waitlist</a>
+  
+  <div class="menu-toggle" id="menuToggle">
+    <i data-lucide="menu" style="width:24px;height:24px;color:var(--text)"></i>
+  </div>
+</nav>
+
+<div class="mobile-menu" id="mobileMenu">
+  <div class="mobile-nav-links">
+    <a href="#features" class="mob-link">Features</a>
+    <a href="#security" class="mob-link">Security</a>
+    <a href="#students" class="mob-link">For Students</a>
+    <a href="#join" class="mob-link">Join Beta</a>
+    <a href="#feedback" class="mob-link">Feedback</a>
+    <a href="#join" class="nav-cta">Join Waitlist</a>
+  </div>
+</div>
+
+<section id="hero">
+  <div class="grid-bg"></div>
+  <div class="hero-glow" id="heroGlow"></div>
+  <div class="hero-inner">
+    <div>
+      <div class="hero-badge" id="heroBadge">
+        <i data-lucide="shield-check" style="width:14px;height:14px;color:var(--gold)"></i>
+        48-Hour Escrow Protected · Built for Nigeria
+      </div>
+      <h1 class="hero-title">
+        <div class="line-wrap"><span class="line-inner" id="l1">Split Premium</span></div>
+        <div class="line-wrap"><span class="line-inner" id="l2">Costs,</span></div>
+        <div class="line-wrap"><span class="line-inner gold-text" id="l3">Without the Risk.</span></div>
+      </h1>
+      <p class="hero-sub" id="heroSub">
+        Nigeria's most secure marketplace for shared subscriptions — Netflix, Spotify, ChatGPT Plus and more. Your money is held in escrow until your access is verified. Zero scams. Zero risk.
+      </p>
+      <div class="hero-actions" id="heroActions">
+        <a href="#join" class="btn-gold">
+          <i data-lucide="users" style="width:16px;height:16px"></i>
+          Join the Waitlist
+        </a>
+        <a href="#how" class="btn-outline">
+          <i data-lucide="play-circle" style="width:16px;height:16px"></i>
+          See How It Works
+        </a>
+      </div>
+      <div class="hero-stats" id="heroStats">
+        <div class="stat">
+          <div><span class="stat-num">0</span><span class="stat-suf" id="s1">+</span></div>
+          <p>Active Pools</p>
+        </div>
+        <div class="stat-div"></div>
+        <div class="stat">
+          <div><span class="stat-num">₦0</span><span class="stat-suf" id="s2">M</span></div>
+          <p>Projected Monthly Savings</p>
+        </div>
+        <div class="stat-div"></div>
+        <div class="stat">
+          <div><span class="stat-num">0</span><span class="stat-suf" id="s3">%</span></div>
+          <p>Escrow Scams</p>
+        </div>
+      </div>
+    </div>
+    <div class="hero-right" id="heroRight">
+      <div style="position:relative;">
+        <div class="mockup-card" id="mockupCard">
+          <div class="card-header">
+            <h4>Active Pools</h4>
+            <span class="live-badge">● Live Escrow</span>
+          </div>
+          <div class="pool-row">
+            <div class="pool-icon" style="background:rgba(229,9,20,0.12)">
+              <img src="https://cdn.simpleicons.org/netflix/E50914" alt="Netflix" />
+            </div>
+            <div class="pool-info"><p>Netflix Premium 4K</p><span>₦2,500 / month per seat</span></div>
+            <div class="pool-seats">
+              <strong><i data-lucide="users" style="width:11px;height:11px;color:var(--gold)"></i> 4/5</strong>
+              <em>1 left</em>
+            </div>
+          </div>
+          <div class="pool-row">
+            <div class="pool-icon" style="background:rgba(30,215,96,0.12)">
+              <img src="https://cdn.simpleicons.org/spotify/1ED760" alt="Spotify" />
+            </div>
+            <div class="pool-info"><p>Spotify Family Plan</p><span>₦1,200 / month per seat</span></div>
+            <div class="pool-seats">
+              <strong><i data-lucide="users" style="width:11px;height:11px;color:var(--gold)"></i> 5/6</strong>
+              <em>1 left</em>
+            </div>
+          </div>
+          <div class="pool-row">
+            <div class="pool-icon" style="background:rgba(116,170,156,0.12)">
+              <img src="https://cdn.simpleicons.org/anthropic/D97757" alt="Claude" />
+            </div>
+            <div class="pool-info"><p>Claude Pro</p><span>₦3,500 / month per seat</span></div>
+            <div class="pool-seats">
+              <strong><i data-lucide="users" style="width:11px;height:11px;color:var(--gold)"></i> 2/4</strong>
+              <em>2 left</em>
+            </div>
+          </div>
+        </div>
+        <div class="escrow-badge">
+          <div class="escrow-badge-icon">
+            <i data-lucide="check-circle-2" style="width:16px;height:16px;color:var(--bg)"></i>
+          </div>
+          <div>
+            <p>Payment Secured</p>
+            <strong>Escrow Locked</strong>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="marquee-wrap">
+  <div class="marquee-track" id="marqueeTrack">
+    <div class="marquee-item"><i data-lucide="lock" style="width:13px;height:13px;color:var(--gold)"></i> Escrow Protected<span class="m-dot">◆</span></div>
+    <div class="marquee-item"><i data-lucide="zap" style="width:13px;height:13px;color:var(--gold)"></i> Netflix · Spotify · ChatGPT<span class="m-dot">◆</span></div>
+    <div class="marquee-item"><i data-lucide="shield" style="width:13px;height:13px;color:var(--gold)"></i> AES-256 Encryption<span class="m-dot">◆</span></div>
+    <div class="marquee-item"><i data-lucide="check-circle-2" style="width:13px;height:13px;color:var(--gold)"></i> Zero Scams Recorded<span class="m-dot">◆</span></div>
+    <div class="marquee-item"><i data-lucide="credit-card" style="width:13px;height:13px;color:var(--gold)"></i> Powered by Paystack<span class="m-dot">◆</span></div>
+    <div class="marquee-item"><i data-lucide="map-pin" style="width:13px;height:13px;color:var(--gold)"></i> Built for Nigeria<span class="m-dot">◆</span></div>
+    <div class="marquee-item"><i data-lucide="star" style="width:13px;height:13px;color:var(--gold)"></i> Coming Soon — Beta<span class="m-dot">◆</span></div>
+    <div class="marquee-item"><i data-lucide="wallet" style="width:13px;height:13px;color:var(--gold)"></i> Save Up to 80% Monthly<span class="m-dot">◆</span></div>
+    <div class="marquee-item"><i data-lucide="lock" style="width:13px;height:13px;color:var(--gold)"></i> Escrow Protected<span class="m-dot">◆</span></div>
+    <div class="marquee-item"><i data-lucide="zap" style="width:13px;height:13px;color:var(--gold)"></i> Netflix · Spotify · ChatGPT<span class="m-dot">◆</span></div>
+    <div class="marquee-item"><i data-lucide="shield" style="width:13px;height:13px;color:var(--gold)"></i> AES-256 Encryption<span class="m-dot">◆</span></div>
+    <div class="marquee-item"><i data-lucide="check-circle-2" style="width:13px;height:13px;color:var(--gold)"></i> Zero Scams Recorded<span class="m-dot">◆</span></div>
+    <div class="marquee-item"><i data-lucide="credit-card" style="width:13px;height:13px;color:var(--gold)"></i> Powered by Paystack<span class="m-dot">◆</span></div>
+    <div class="marquee-item"><i data-lucide="map-pin" style="width:13px;height:13px;color:var(--gold)"></i> Built for Nigeria<span class="m-dot">◆</span></div>
+    <div class="marquee-item"><i data-lucide="star" style="width:13px;height:13px;color:var(--gold)"></i> Coming Soon — Beta<span class="m-dot">◆</span></div>
+    <div class="marquee-item"><i data-lucide="wallet" style="width:13px;height:13px;color:var(--gold)"></i> Save Up to 80% Monthly<span class="m-dot">◆</span></div>
+  </div>
+</div>
+
+<section id="problem">
+  <div class="container problem-grid">
+    <div>
+      <p class="section-label" id="prob-label">The Problem</p>
+      <h2 class="section-title" id="prob-title">Nigerians are overpaying for subscriptions they barely use.</h2>
+      <p class="section-sub" id="prob-sub" style="margin-top:1rem">
+        With the dollar exchange rate skyrocketing, premium subscriptions have become unaffordable for most Nigerians — especially students. People resort to sharing informally via WhatsApp, leading to scams, disputes, and lost money.
+      </p>
+    </div>
+    <div class="problem-cards">
+      <div class="problem-card">
+        <div class="problem-icon-wrap" style="background:rgba(239,68,68,0.1)">
+          <i data-lucide="alert-triangle" style="width:20px;height:20px;color:#f87171"></i>
+        </div>
+        <div>
+          <h4>Rampant Scams</h4>
+          <p>Sellers collect money then disappear. Buyers share fake credentials. No protection for either party.</p>
+        </div>
+      </div>
+      <div class="problem-card">
+        <div class="problem-icon-wrap" style="background:rgba(251,191,36,0.1)">
+          <i data-lucide="trending-up" style="width:20px;height:20px;color:#fbbf24"></i>
+        </div>
+        <div>
+          <h4>Unaffordable Prices</h4>
+          <p>Netflix alone costs ₦5,000+/month. That's ₦60,000/year — a semester's worth of expenses for many students.</p>
+        </div>
+      </div>
+      <div class="problem-card">
+        <div class="problem-icon-wrap" style="background:rgba(96,165,250,0.1)">
+          <i data-lucide="x-circle" style="width:20px;height:20px;color:var(--blue)"></i>
+        </div>
+        <div>
+          <h4>No Trusted Platform</h4>
+          <p>Existing platforms don't serve Nigeria's unique payment and infrastructure needs at all.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="features">
+  <div class="container">
+    <p class="section-label">What We're Building</p>
+    <h2 class="section-title" style="max-width:560px">Every feature designed to protect you.</h2>
+    <div class="features-grid">
+      <div class="feature-card">
+        <div class="feature-icon" style="background:rgba(212,175,55,0.08);border:1px solid rgba(212,175,55,0.18)">
+          <i data-lucide="shield-check" style="width:24px;height:24px;color:var(--gold)"></i>
+        </div>
+        <h3>48-Hour Escrow System</h3>
+        <p>When you join a pool, your payment is locked by Paystack — not the host. You get 48 hours to test the credentials. If anything's wrong, you get a 100% full refund, automatically.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon" style="background:rgba(96,165,250,0.08);border:1px solid rgba(96,165,250,0.18)">
+          <i data-lucide="lock" style="width:24px;height:24px;color:var(--blue)"></i>
+        </div>
+        <h3>End-to-End Encryption</h3>
+        <p>All passwords are encrypted on your device using AES-256-GCM before they ever reach our database. Not even SplitPayNG can see your credentials. Military-grade protection.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon" style="background:rgba(74,222,128,0.08);border:1px solid rgba(74,222,128,0.18)">
+          <i data-lucide="credit-card" style="width:24px;height:24px;color:var(--green)"></i>
+        </div>
+        <h3>Automated Paystack Billing</h3>
+        <p>No more monthly reminders or awkward chases. Payments are processed automatically every cycle via the Paystack Subscription API. Cancel anytime from your dashboard.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon" style="background:rgba(168,85,247,0.08);border:1px solid rgba(168,85,247,0.18)">
+          <i data-lucide="layout-dashboard" style="width:24px;height:24px;color:#a855f7"></i>
+        </div>
+        <h3>Host & Member Dashboards</h3>
+        <p>Hosts get a clean earnings dashboard with withdrawal controls. Members get a secure vault to reveal credentials, track escrow timers, and manage subscriptions.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon" style="background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.18)">
+          <i data-lucide="gavel" style="width:24px;height:24px;color:#f87171"></i>
+        </div>
+        <h3>Dispute Resolution System</h3>
+        <p>If credentials don't work and a host won't cooperate, raise a dispute. Our admin team investigates and issues a full refund. Hosts who cheat are removed from the platform.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon" style="background:rgba(251,191,36,0.08);border:1px solid rgba(251,191,36,0.18)">
+          <i data-lucide="bell" style="width:24px;height:24px;color:#fbbf24"></i>
+        </div>
+        <h3>Automated Email Alerts</h3>
+        <p>Get notified the moment someone joins your pool, when a payment is processed, when a dispute is resolved, and every other important event — in real-time via Resend API.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="security">
+  <div class="container security-grid">
+    <div>
+      <p class="section-label">Security Architecture</p>
+      <h2 class="section-title">Built with<br><span class="gold-text">enterprise-grade</span><br>security.</h2>
+      <div class="security-list">
+        <div class="sec-item">
+          <div class="sec-icon"><i data-lucide="key" style="width:18px;height:18px;color:var(--gold)"></i></div>
+          <div>
+            <h4>AES-256-GCM Client-Side Encryption</h4>
+            <p>Credentials are encrypted in the browser using WebCrypto API before transmission. The server never processes plaintext passwords.</p>
+          </div>
+        </div>
+        <div class="sec-item">
+          <div class="sec-icon"><i data-lucide="database" style="width:18px;height:18px;color:var(--gold)"></i></div>
+          <div>
+            <h4>Supabase Row-Level Security</h4>
+            <p>Database-level policies ensure users can only access their own data. Even if the application layer fails, the database enforces access rules.</p>
+          </div>
+        </div>
+        <div class="sec-icon-item sec-item">
+          <div class="sec-icon"><i data-lucide="activity" style="width:18px;height:18px;color:var(--gold)"></i></div>
+          <div>
+            <h4>Full Audit Logging</h4>
+            <p>Every admin action, payment event, dispute update, and credential change is permanently logged with timestamps, IP addresses, and actor IDs.</p>
+          </div>
+        </div>
+        <div class="sec-item">
+          <div class="sec-icon"><i data-lucide="clock" style="width:18px;height:18px;color:var(--gold)"></i></div>
+          <div>
+            <h4>Session Timeout Protection</h4>
+            <p>Sessions auto-expire after 15 minutes of inactivity. A warning modal gives users 2 minutes to extend — protecting accounts on shared devices.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="sec-visual" id="secVisual">
+      <p style="font-size:0.72rem;font-weight:700;letter-spacing:0.15em;color:var(--gold);text-transform:uppercase;margin-bottom:1rem">Encryption Flow</p>
+      <div class="code-block">
+        <div><span class="c-comment">// 1. User enters password on their device</span></div>
+        <div><span class="c-keyword">const</span> <span class="c-fn">iv</span> = <span class="c-fn">crypto</span>.<span class="c-fn">getRandomValues</span>(<span class="c-string">new</span> <span class="c-fn">Uint8Array</span>(12));</div>
+        <div>&nbsp;</div>
+        <div><span class="c-comment">// 2. Encrypt with AES-256-GCM in browser</span></div>
+        <div><span class="c-keyword">const</span> encrypted = <span class="c-keyword">await</span> <span class="c-fn">crypto.subtle</span>.<span class="c-fn">encrypt</span>(</div>
+        <div>&nbsp;&nbsp;{ <span class="c-val">name</span>: <span class="c-string">"AES-GCM"</span>, <span class="c-val">iv</span> },</div>
+        <div>&nbsp;&nbsp;key, <span class="c-fn">encode</span>(password)</div>
+        <div>);</div>
+        <div>&nbsp;</div>
+        <div><span class="c-comment">// 3. Only ciphertext reaches our DB</span></div>
+        <div><span class="c-keyword">await</span> <span class="c-fn">supabase</span>.<span class="c-fn">insert</span>({ encrypted_data, iv });</div>
+        <div>&nbsp;</div>
+        <div><span class="c-comment">// ✓ Server never sees plaintext password</span></div>
+      </div>
+      <div style="display:flex;gap:0.75rem;margin-top:1.5rem;flex-wrap:wrap">
+        <span style="font-size:0.7rem;font-weight:700;padding:0.3rem 0.75rem;border-radius:50px;background:rgba(74,222,128,0.1);border:1px solid rgba(74,222,128,0.2);color:var(--green)">AES-256-GCM</span>
+        <span style="font-size:0.7rem;font-weight:700;padding:0.3rem 0.75rem;border-radius:50px;background:rgba(96,165,250,0.1);border:1px solid rgba(96,165,250,0.2);color:var(--blue)">WebCrypto API</span>
+        <span style="font-size:0.7rem;font-weight:700;padding:0.3rem 0.75rem;border-radius:50px;background:rgba(212,175,55,0.1);border:1px solid rgba(212,175,55,0.2);color:var(--gold)">Zero-Knowledge</span>
+        <span style="font-size:0.7rem;font-weight:700;padding:0.3rem 0.75rem;border-radius:50px;background:rgba(168,85,247,0.1);border:1px solid rgba(168,85,247,0.2);color:#a855f7">Row-Level Security</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="students">
+  <div class="container">
+    <div class="students-header">
+      <p class="section-label">For Nigerian Students</p>
+      <h2 class="section-title">Why students love SplitPayNG</h2>
+      <p class="section-sub">University life is expensive enough. Premium subscriptions shouldn't be a luxury only the wealthy can afford.</p>
+    </div>
+    <div class="students-grid">
+      <div class="student-card">
+        <div class="student-icon-wrap" style="background:rgba(212,175,55,0.1);border:1px solid rgba(212,175,55,0.2)">
+          <i data-lucide="piggy-bank" style="width:24px;height:24px;color:var(--gold)"></i>
+        </div>
+        <h4>Save Up to 80%</h4>
+        <p>Pay ₦1,200/month instead of ₦5,000 for Spotify. That's ₦45,600 saved per year — money better spent on textbooks, food, or transport.</p>
+      </div>
+      <div class="student-card">
+        <div class="student-icon-wrap" style="background:rgba(96,165,250,0.1);border:1px solid rgba(96,165,250,0.2)">
+          <i data-lucide="graduation-cap" style="width:24px;height:24px;color:var(--blue)"></i>
+        </div>
+        <h4>Access AI Tools</h4>
+        <p>ChatGPT Plus, Claude Pro, and Gemini Advanced are transforming how students learn, write, and research. Now you can afford them all.</p>
+      </div>
+      <div class="student-card">
+        <div class="student-icon-wrap" style="background:rgba(74,222,128,0.1);border:1px solid rgba(74,222,128,0.2)">
+          <i data-lucide="trending-up" style="width:24px;height:24px;color:var(--green)"></i>
+        </div>
+        <h4>Earn as a Host</h4>
+        <p>Already paying for a family plan? List your empty seats and earn passive income every month — all from your student dashboard.</p>
+      </div>
+      <div class="student-card">
+        <div class="student-icon-wrap" style="background:rgba(168,85,247,0.1);border:1px solid rgba(168,85,247,0.2)">
+          <i data-lucide="wifi" style="width:24px;height:24px;color:#a855f7"></i>
+        </div>
+        <h4>Study & Entertainment</h4>
+        <p>From Netflix for relaxation to Microsoft 365 for assignments — get every tool you need for campus life at a fraction of the cost.</p>
+      </div>
+    </div>
+    <div style="margin-top:3rem;padding:2rem;border-radius:1.5rem;background:rgba(212,175,55,0.04);border:1px solid rgba(212,175,55,0.12);display:flex;gap:2rem;align-items:center;flex-wrap:wrap" id="studCta">
+      <div style="flex:1;min-width:260px">
+        <h3 style="font-size:1.1rem;font-weight:800;margin-bottom:0.4rem">Are you a student? Get early access.</h3>
+        <p style="font-size:0.85rem;color:var(--muted)">We're giving beta access priority to students from Nigerian universities. Drop your details below to join the waitlist.</p>
+      </div>
+      <a href="#join" class="btn-gold" style="flex-shrink:0">
+        <i data-lucide="arrow-right" style="width:16px;height:16px"></i>
+        Apply for Early Access
+      </a>
+    </div>
+  </div>
+</section>
+
+<section id="how">
+  <div class="container">
+    <p class="section-label" style="text-align:center">How It Works</p>
+    <h2 class="section-title" style="text-align:center">Three steps. Zero risk.</h2>
+    <div class="how-steps">
+      <div class="step-card">
+        <p class="step-num">STEP 01</p>
+        <div class="step-icon-wrap" style="background:rgba(212,175,55,0.08);border:1px solid rgba(212,175,55,0.2)">
+          <i data-lucide="search" style="width:22px;height:22px;color:var(--gold)"></i>
+        </div>
+        <h3>Browse & Choose a Pool</h3>
+        <p>Explore our verified public marketplace. Find the subscription you want — Netflix, Spotify, ChatGPT Plus, and more — at a price that works for you.</p>
+      </div>
+      <div class="step-card">
+        <p class="step-num">STEP 02</p>
+        <div class="step-icon-wrap" style="background:rgba(96,165,250,0.08);border:1px solid rgba(96,165,250,0.2)">
+          <i data-lucide="lock" style="width:22px;height:22px;color:var(--blue)"></i>
+        </div>
+        <h3>Pay Into Escrow</h3>
+        <p>Your payment is secured by Paystack — locked in escrow, never sent directly to the host. You have a full 48 hours to verify the credentials work.</p>
+      </div>
+      <div class="step-card">
+        <p class="step-num">STEP 03</p>
+        <div class="step-icon-wrap" style="background:rgba(74,222,128,0.08);border:1px solid rgba(74,222,128,0.2)">
+          <i data-lucide="check-circle-2" style="width:22px;height:22px;color:var(--green)"></i>
+        </div>
+        <h3>Verify Access & Confirm</h3>
+        <p>Test the encrypted credentials. They work? Confirm and the host gets paid. They don't? Dispute it and receive a 100% full refund. Simple as that.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="stats">
+  <div class="stats-grid container" id="statsGrid">
+    <div class="stat-box">
+      <div class="big">₦12M+</div>
+      <div class="label">Projected Annual Savings</div>
+      <div class="sub">for early users at launch</div>
+    </div>
+    <div class="stat-box">
+      <div class="big">0</div>
+      <div class="label">Escrow Scams</div>
+      <div class="sub">our system prevents them by design</div>
+    </div>
+    <div class="stat-box">
+      <div class="big">80%</div>
+      <div class="label">Average Cost Reduction</div>
+      <div class="sub">vs paying solo each month</div>
+    </div>
+    <div class="stat-box">
+      <div class="big" style="color:#fff">20+</div>
+      <div class="label">Supported Platforms</div>
+      <div class="sub">Netflix, Spotify, ChatGPT & more</div>
+    </div>
+  </div>
+</section>
+
+<section id="join">
+  <div class="container">
+    <div class="join-wrap" id="joinWrap">
+      <div class="join-glow"></div>
+      <div style="position:relative;z-index:1">
+        <p class="section-label">
+          <i data-lucide="message-circle" style="width:14px;height:14px;color:var(--gold)"></i>
+          Community
+        </p>
+        <h2 class="section-title">Join Our WhatsApp<br><span class="gold-text">Beta Community</span></h2>
+        <p>We're building this in the open — with real users shaping the product. Get early access, provide feedback directly, and be part of Nigeria's first secure subscription-sharing platform.</p>
+        <a href="https://chat.whatsapp.com/D1mCLpC7P7l3KGTr2knMmk?mode=gi_t" target="_blank" class="btn-gold" style="display:inline-flex">
+          <i data-lucide="message-circle" style="width:18px;height:18px"></i>
+          Join the WhatsApp Group
+        </a>
+        <div class="join-benefits">
+          <div class="join-benefit">
+            <i data-lucide="check-circle-2" style="width:14px;height:14px;color:var(--green)"></i>
+            Free beta access
+          </div>
+          <div class="join-benefit">
+            <i data-lucide="check-circle-2" style="width:14px;height:14px;color:var(--green)"></i>
+            Direct line to the founder
+          </div>
+          <div class="join-benefit">
+            <i data-lucide="check-circle-2" style="width:14px;height:14px;color:var(--green)"></i>
+            Shape the product roadmap
+          </div>
+          <div class="join-benefit">
+            <i data-lucide="check-circle-2" style="width:14px;height:14px;color:var(--green)"></i>
+            Early adopter perks
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="feedback">
+  <div class="container">
+    <div class="feedback-inner">
+      <p class="section-label" style="text-align:center">Your Voice Matters</p>
+      <h2 class="section-title" style="text-align:center;margin-bottom:0.75rem">Drop Your Opinion</h2>
+      <p class="feedback-sub">
+        Have a feature idea, a concern, or spotted something we could do better? Tell us. Every submission is read personally by the founder — and if it can be built, it will be built.
+      </p>
+      
+      <form class="feedback-form" id="feedbackForm">
+        <div class="form-row">
+          <div class="form-group">
+            <label>Your Name</label>
+            <input type="text" name="name" placeholder="Adebayo Samuel" id="inputName" required />
+          </div>
+          <div class="form-group">
+            <label>Email Address</label>
+            <input type="email" name="email" placeholder="you@example.com" id="inputEmail" required />
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Feedback Type</label>
+          <select name="type" id="inputType" required>
+            <option value="">-- Select a category --</option>
+            <option value="feature">Feature Request</option>
+            <option value="bug">Bug / Issue</option>
+            <option value="security">Security Concern</option>
+            <option value="ux">UI / UX Improvement</option>
+            <option value="pricing">Pricing Feedback</option>
+            <option value="other">General Feedback</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Your Message</label>
+          <textarea name="message" placeholder="Share your honest thoughts. What would make SplitPayNG perfect for you?" id="inputMessage" required></textarea>
+        </div>
+        <div class="form-group">
+          <label>Are you a student?</label>
+          <select name="student_status" id="inputStudent" required>
+            <option value="">-- Select --</option>
+            <option value="yes">Yes, I'm a student</option>
+            <option value="no">No, I'm a professional</option>
+            <option value="both">Both / Other</option>
+          </select>
+        </div>
+        <button type="submit" class="form-submit" id="submitBtn">
+          <i data-lucide="send" style="width:16px;height:16px"></i>
+          <span id="btnText">Send Feedback</span>
+        </button>
+        <p class="form-note">Your feedback is read by the founder personally. No spam, ever.</p>
+      </form>
+
+      <div class="success-msg" id="successMsg">
+        <i data-lucide="check-circle-2" style="width:40px;height:40px;color:var(--green)"></i>
+        <h4>Feedback Received!</h4>
+        <p>Thank you for taking the time. The founder will review this personally and reach out if there's anything to follow up on.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="cta">
+  <div class="cta-glow"></div>
+  <div class="dot-grid"></div>
+  <div style="position:relative;z-index:1">
+    <h2 class="section-title" id="ctaTitle">
+      Ready to stop<br>overpaying?
+    </h2>
+    <p id="ctaP">Join thousands of Nigerians sharing premium subscriptions securely.<br>Beta launches soon — be first in line.</p>
+    <div class="cta-btns" id="ctaBtns">
+      <a href="#join" class="btn-gold" id="ctaMainBtn">
+        <i data-lucide="users" style="width:18px;height:18px"></i>
+        Join Beta Community
+      </a>
+      <a href="#feedback" class="btn-outline">
+        <i data-lucide="message-square" style="width:16px;height:16px"></i>
+        Send Feedback
+      </a>
+    </div>
+    <div class="cta-tagline" id="ctaTagline">
+      <span>Free to join</span>
+      <span>100% Escrow protected</span>
+      <span>Cancel anytime</span>
+      <span>Built in Nigeria</span>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <p>© 2025 SplitPayNG — Built with care by <strong style="color:rgba(255,255,255,0.4)">Adebayo Samuel Temitope</strong> · Nigeria's Secure Subscription Marketplace</p>
+  <p style="margin-top:0.5rem;font-size:0.7rem;color:rgba(255,255,255,0.1)">Currently in development. Join the beta community to be notified at launch.</p>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+
+<script>
+gsap.registerPlugin(ScrollTrigger);
+
+// Init Lucide icons
+lucide.createIcons();
+
+// ── Custom Cursor ──────────────────────────────────────────
+const cursor = document.getElementById('cursor');
+const follow = document.getElementById('cursor-follow');
+if (cursor && follow) {
+  window.addEventListener('mousemove', e => {
+    gsap.to(cursor, { x: e.clientX, y: e.clientY, duration: 0.08 });
+    gsap.to(follow, { x: e.clientX, y: e.clientY, duration: 0.45, ease: 'power2.out' });
+  });
+  document.querySelectorAll('a, button, .feature-card, .student-card, .step-card, .menu-toggle, input, select, textarea').forEach(el => {
+    el.addEventListener('mouseenter', () => { gsap.to(cursor, { scale:2.5, opacity:0.4, duration:0.25 }); gsap.to(follow, { scale:1.8, opacity:0.25, duration:0.25 }); });
+    el.addEventListener('mouseleave', () => { gsap.to(cursor, { scale:1, opacity:1, duration:0.25 }); gsap.to(follow, { scale:1, opacity:1, duration:0.25 }); });
+  });
+}
+
+// ── Mobile Menu Logic ──────────────────────────────────────
+const menuToggle = document.getElementById('menuToggle');
+const mobileMenu = document.getElementById('mobileMenu');
+const mobLinks = document.querySelectorAll('.mob-link, .mobile-menu .nav-cta');
+let menuOpen = false;
+
+function closeMobileMenu() {
+  menuOpen = false;
+  mobileMenu.classList.remove('active');
+  menuToggle.innerHTML = '<i data-lucide="menu" style="width:24px;height:24px;color:var(--text)"></i>';
+  lucide.createIcons();
+}
+
+menuToggle.addEventListener('click', () => {
+  menuOpen = !menuOpen;
+  if (menuOpen) {
+    mobileMenu.classList.add('active');
+    menuToggle.innerHTML = '<i data-lucide="x" style="width:24px;height:24px;color:var(--text)"></i>';
+    lucide.createIcons();
+    gsap.fromTo('.mob-link, .mobile-menu .nav-cta', 
+      { y: 20, opacity: 0 }, 
+      { y: 0, opacity: 1, stagger: 0.1, duration: 0.4, delay: 0.1, ease: 'power2.out' }
+    );
+  } else {
+    closeMobileMenu();
+  }
+});
+
+mobLinks.forEach(link => {
+  link.addEventListener('click', closeMobileMenu);
+});
+
+// ── Page Loader ────────────────────────────────────────────
+const loaderTl = gsap.timeline({ onComplete: initPage });
+loaderTl
+  .to('.loader-logo', { opacity:1, y:0, duration:0.6, ease:'power3.out' })
+  .to('.loader-fill', { width:'100%', duration:1.1, ease:'power2.inOut' }, '-=0.2')
+  .to('.loader-logo', { opacity:0, y:-20, duration:0.4 }, '+=0.2')
+  .to('#loader', { yPercent:-100, duration:0.85, ease:'power4.inOut' }, '-=0.2');
+
+function initPage() {
+  // ── Nav scroll ──
+  window.addEventListener('scroll', () => {
+    document.getElementById('navbar').classList.toggle('scrolled', window.scrollY > 50);
+  });
+
+  // ── Marquee ──
+  const track = document.getElementById('marqueeTrack');
+  if (track) {
+    const w = track.scrollWidth / 2;
+    gsap.to(track, { x: -w, duration: 22, repeat: -1, ease: 'none' });
+  }
+
+  // ── Hero Entrance ──
+  const heroTl = gsap.timeline({ delay: 0.2 });
+  heroTl
+    .to('#heroBadge', { opacity:1, y:0, duration:0.7, ease:'power3.out' })
+    .to(['#l1','#l2','#l3'], { y:0, duration:1.1, stagger:0.1, ease:'power4.out' }, '-=0.3')
+    .to('#heroSub', { opacity:1, y:0, duration:0.9, ease:'power3.out' }, '-=0.7')
+    .to('#heroActions', { opacity:1, y:0, duration:0.7, ease:'power3.out' }, '-=0.6')
+    .to('#heroStats', { opacity:1, y:0, duration:0.7, ease:'power3.out' }, '-=0.5')
+    .to('#heroRight', { opacity:1, x:0, duration:1.3, ease:'power4.out' }, '-=0.9');
+
+  // Floating mockup
+  gsap.to('#mockupCard', { y:-14, duration:3.5, repeat:-1, yoyo:true, ease:'power1.inOut', delay:2 });
+
+  // Glow pulse
+  gsap.to('#heroGlow', { scale:1.35, opacity:0.55, duration:5, repeat:-1, yoyo:true, ease:'sine.inOut' });
+
+  // Hero stats count-up
+  const statTargets = [
+    { el: document.querySelector('#heroStats .stat:nth-child(1) .stat-num'), target: 50, prefix: '' },
+    { el: document.querySelector('#heroStats .stat:nth-child(3) .stat-num'), target: 12, prefix: '₦' },
+    { el: document.querySelector('#heroStats .stat:nth-child(5) .stat-num'), target: 0, prefix: '' },
+  ];
+  setTimeout(() => {
+    statTargets.forEach(({ el, target, prefix }) => {
+      if (!el) return;
+      gsap.to({ val: 0 }, {
+        val: target, duration: 2.5, ease: 'power2.out', delay: 1,
+        onUpdate: function() { el.textContent = prefix + Math.round(this.targets()[0].val); }
+      });
+    });
+  }, 800);
+
+  // 3D tilt on mockup
+  const mockup = document.querySelector('.hero-right');
+  window.addEventListener('mousemove', e => {
+    if (!mockup) return;
+    const x = (e.clientX / window.innerWidth - 0.5) * 16;
+    const y = (e.clientY / window.innerHeight - 0.5) * 16;
+    gsap.to(mockup, { rotateY: x, rotateX: -y, duration: 1.2, ease: 'power2.out', transformPerspective: 1200 });
+  });
+
+  // ── Scroll animations ──
+
+  // Problem section
+  ScrollTrigger.create({
+    trigger: '#problem',
+    start: 'top 80%',
+    onEnter: () => {
+      gsap.to('#prob-label, #prob-title, #prob-sub', { opacity:1, y:0, duration:0.9, stagger:0.1, ease:'power3.out' });
+      gsap.to('.problem-card', { opacity:1, x:0, duration:0.8, stagger:0.15, ease:'power3.out', delay:0.2 });
+    }
+  });
+  gsap.set('#prob-label, #prob-title, #prob-sub', { opacity:0, y:50 });
+
+  // Features
+  ScrollTrigger.create({
+    trigger: '#features',
+    start: 'top 80%',
+    onEnter: () => {
+      gsap.to('.feature-card', { opacity:1, y:0, duration:0.85, stagger:0.1, ease:'power3.out' });
+    }
+  });
+
+  // Security
+  ScrollTrigger.create({
+    trigger: '#security',
+    start: 'top 75%',
+    onEnter: () => {
+      gsap.to('.sec-item', { opacity:1, x:0, duration:0.9, stagger:0.15, ease:'power3.out' });
+      gsap.to('#secVisual', { opacity:1, x:0, duration:1.1, ease:'power3.out', delay:0.2 });
+    }
+  });
+
+  // Students
+  ScrollTrigger.create({
+    trigger: '#students',
+    start: 'top 80%',
+    onEnter: () => {
+      gsap.to('.student-card', { opacity:1, y:0, duration:0.8, stagger:0.1, ease:'power3.out' });
+      gsap.to('#studCta', { opacity:1, y:0, duration:0.8, ease:'power3.out', delay:0.5 });
+    }
+  });
+  gsap.set('#studCta', { opacity:0, y:30 });
+
+  // How it works
+  ScrollTrigger.create({
+    trigger: '#how',
+    start: 'top 80%',
+    onEnter: () => {
+      gsap.to('.step-card', { opacity:1, y:0, duration:0.85, stagger:0.15, ease:'power3.out' });
+    }
+  });
+
+  // Stats
+  ScrollTrigger.create({
+    trigger: '#stats',
+    start: 'top 85%',
+    onEnter: () => {
+      gsap.to('#statsGrid', { opacity:1, y:0, duration:1, ease:'power3.out' });
+    }
+  });
+
+  // Join
+  ScrollTrigger.create({
+    trigger: '#join',
+    start: 'top 80%',
+    onEnter: () => {
+      gsap.to('#joinWrap', { opacity:1, scale:1, duration:1.2, ease:'power4.out' });
+    }
+  });
+
+  // Feedback form
+  ScrollTrigger.create({
+    trigger: '#feedback',
+    start: 'top 80%',
+    onEnter: () => {
+      gsap.to('#feedbackForm', { opacity:1, y:0, duration:0.9, ease:'power3.out' });
+    }
+  });
+
+  // Final CTA
+  ScrollTrigger.create({
+    trigger: '#cta',
+    start: 'top 80%',
+    onEnter: () => {
+      gsap.to('#ctaTitle', { opacity:1, y:0, duration:1.1, ease:'power4.out' });
+      gsap.to('#ctaP', { opacity:1, y:0, duration:0.9, ease:'power3.out', delay:0.15 });
+      gsap.to('#ctaBtns', { opacity:1, duration:0.8, ease:'power3.out', delay:0.3 });
+      gsap.to('#ctaTagline', { opacity:1, duration:0.8, ease:'power3.out', delay:0.45 });
+      gsap.to('#ctaMainBtn', {
+        boxShadow:'0 0 60px rgba(212,175,55,0.7), 0 0 120px rgba(212,175,55,0.2)',
+        duration:2, repeat:-1, yoyo:true, ease:'sine.inOut', delay:1
+      });
+    }
+  });
+}
+
+// ── Feedback form Submission & Validation ──────────────────
+const feedbackForm = document.getElementById('feedbackForm');
+
+feedbackForm.addEventListener('submit', function(e) {
+  e.preventDefault(); // Prevents the page from reloading
+
+  const btnText = document.getElementById('btnText');
+  const submitBtn = document.getElementById('submitBtn');
+  
+  // Show loading state
+  btnText.textContent = "Sending...";
+  submitBtn.style.opacity = "0.7";
+  submitBtn.style.pointerEvents = "none";
+
+  const formData = new FormData(this);
+
+  // Send data to Formspree
+  fetch('https://formspree.io/f/mnjonako', {
+    method: 'POST',
+    body: formData,
+    headers: {
+      'Accept': 'application/json'
+    }
+  }).then(response => {
+    if (response.ok) {
+      // Play the GSAP Success Animation
+      gsap.to('#feedbackForm', { opacity:0, y:-20, duration:0.4, ease:'power2.in', onComplete: () => {
+        feedbackForm.style.display = 'none';
+        const msg = document.getElementById('successMsg');
+        msg.style.display = 'block';
+        gsap.from(msg, { opacity:0, y:20, duration:0.6, ease:'power3.out' });
+      }});
+    } else {
+      alert("Oops! There was a problem sending your feedback.");
+      btnText.textContent = "Send Feedback";
+      submitBtn.style.opacity = "1";
+      submitBtn.style.pointerEvents = "auto";
+    }
+  }).catch(error => {
+    alert("Network error. Please try again.");
+    btnText.textContent = "Send Feedback";
+    submitBtn.style.opacity = "1";
+    submitBtn.style.pointerEvents = "auto";
+  });
+});
+</script>
+</body>
+</html>
